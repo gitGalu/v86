@@ -371,10 +371,19 @@ DMA.prototype.address_get_8bit = function(channel)
     // http://wiki.osdev.org/ISA_DMA#16_bit_issues
     if(channel >= 5)
     {
-        addr = (addr << 1);
+        // 16-bit channels: channel_addr is a word offset, so the byte address is
+        // addr << 1, which needs 17 bits (addr up to 0x8000 -> 0x10000 bytes). The
+        // previous `& 0xFFFF` dropped bit 16, so any buffer in the upper half of the
+        // 128K page (addr >= 0x8000) wrapped back to the page start, reading the wrong
+        // memory. This manifested as white noise on 16-bit DirectSound playback (e.g.
+        // Populous: The Beginning); 8-bit channels were unaffected as they have no shift.
+        addr = (addr << 1) & 0x1FFFF;
+    }
+    else
+    {
+        addr &= 0xFFFF;
     }
 
-    addr &= 0xFFFF;
     addr |= this.channel_page[channel] << 16;
     addr |= this.channel_pagehi[channel] << 24;
 
